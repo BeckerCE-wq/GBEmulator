@@ -7,7 +7,7 @@ class Bus;
 class CPU {
 public:
     CPU(Bus* bus);
-    void step();
+    uint8_t step();
 
 private:
 
@@ -150,6 +150,8 @@ private:
     void op_rst(uint16_t vector);
 
     // PREFIX
+
+    uint8_t decode_and_execute_prefix(uint8_t opcode);
 
     void op_rlc_r8(uint8_t& reg);
     void op_rlc_hl();

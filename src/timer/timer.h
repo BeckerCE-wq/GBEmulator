@@ -21,5 +21,4 @@ private:
 
     bool prev_timer_bit = false;
 
-    bool get_timer_bit() const;
 };

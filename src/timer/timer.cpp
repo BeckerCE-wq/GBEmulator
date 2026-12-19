@@ -1,6 +1,5 @@
-#pragma once
 #include "timer.h"
-#include "cstdint"
+#include <cstdint>
 
     // Esta parte me costó un montón de entender, porque tiene que ver con la frecuencia del cuarzo y no sé qué más
     // pero la idea es la siguiente:

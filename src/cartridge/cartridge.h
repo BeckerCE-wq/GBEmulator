@@ -1,7 +1,11 @@
 #pragma once
+
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include <string>
+
+#include "mbc/mbc.h"
 
 class Cartridge{
 public:
@@ -14,4 +18,7 @@ public:
 
 private:
     std::vector<uint8_t> rom_data; // 0x0000 - 0x7FFF
+
+    std::unique_ptr<MBC> mbc;
+
 };

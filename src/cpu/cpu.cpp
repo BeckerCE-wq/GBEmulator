@@ -1,6 +1,6 @@
 #include "cpu.h"
 #include "bus/bus.h"
-
+#include <cstdint>
 #include <iostream>
 
 class Bus;
@@ -103,7 +103,6 @@ void CPU::set_reg_value(uint8_t code, uint8_t value){
         case 7: a = value; break;
     }
 }
-
 
 // Instrucciones...
 
@@ -410,15 +409,17 @@ void CPU::op_push_r16(uint8_t& reg_high, uint8_t& reg_low){
 }
 
 // ----------------------------------------INTERRUPCIONES---------------------------------------
+
 void CPU::op_halt(){ halted = true;}
 
 void CPU::op_stop() { fetch(); stopped = true;}
 
-void CPU::op_di(){ ime = false;}
+void CPU::op_di(){ ime = false; ei_delay = 0;}
 
 void CPU::op_ei(){ ei_delay = 2;}
 
 // ----------------------------------------     ROTACIONES      ----------------------------------------
+
 void CPU::op_rlca(){
     bool bit7 = (a & 0x80) != 0;
 
@@ -466,6 +467,7 @@ void CPU::op_rra(){
 }
 
 // ----------------------------------------     SALTOS      ----------------------------------------
+
 bool CPU::op_jr_condition_e8(bool condition){
     int8_t offset = static_cast<int8_t>(fetch());
 
@@ -530,6 +532,7 @@ void CPU::op_rst(uint16_t vector){
 }
 
 // -------------------------------------- PREFIX --------------------------------------------------
+
 void CPU::op_rlc_r8(uint8_t& reg){
     bool bit7 = (reg & 0x80) != 0;
 
@@ -593,6 +596,7 @@ void CPU::op_rr_r8(uint8_t& reg){
     set_flag_h(false);
     set_flag_c(bit0);
 }
+
 void CPU::op_rr_hl(){
     uint8_t val = read_byte(get_hl());
     op_rr_r8(val);
@@ -807,5 +811,167 @@ uint8_t CPU::decode_and_execute(uint8_t opcode){
         case 0x77 ... 0x7F: return execute_ld_r8_r8(opcode);
 
         case 0x80 ... 0xBF: return execute_logic(opcode);
+
+        case 0xC0: return(op_ret_condition(!get_flag_z())) ? 5 : 2;
+        case 0xC1: op_pop_r16(b, c); return 3;
+        case 0xC2: return(op_jp_condition_n16(!get_flag_z())) ? 4 : 3;
+        case 0xC3: op_jp_condition_n16(true); return 4;
+        case 0xC4: return(op_call_condition_n16(!get_flag_z())) ? 6 : 3;
+        case 0xC5: op_push_r16(b, c); return 4;
+        case 0xC6: op_add(fetch()); return 2;
+        case 0xC7: op_rst(0x00); return 4;
+        case 0xC8: return(op_ret_condition(get_flag_z())) ? 5 : 2;
+        case 0xC9: op_ret_condition(true); return 4;
+        case 0xCA: return(op_jp_condition_n16(get_flag_z())) ? 4 : 3;
+
+        case 0xCB: return decode_and_execute_prefix(fetch());
+
+        case 0xCC: return(op_call_condition_n16(get_flag_z())) ? 6 : 3;
+        case 0xCD: op_call_condition_n16(true); return 6;
+        case 0xCE: op_addc(fetch()); return 2;
+        case 0xCF: op_rst(0x08); return 4;
+
+        case 0xD0: return(op_ret_condition(!get_flag_c())) ? 5 : 2;
+        case 0xD1: op_pop_r16(d, e); return 3;
+        case 0xD2: return(op_jp_condition_n16(!get_flag_c())) ? 4 : 3;
+
+        // NO HAY OPCODE D3
+
+        case 0xD4: return(op_call_condition_n16(!get_flag_c())) ? 6 : 3;
+        case 0xD5: op_push_r16(d, e); return 4;
+        case 0xD6: op_sub(fetch()); return 2;
+        case 0xD7: op_rst(0x10); return 4;
+        case 0xD8: return(op_ret_condition(get_flag_c())) ? 5 : 2;
+        case 0xD9: op_reti(); return 4;
+        case 0xDA: return(op_jp_condition_n16(get_flag_c())) ? 4 : 3;
+
+        // NO HAY OPCODE DB
+
+        case 0xDC: return(op_call_condition_n16(get_flag_c())) ? 6 : 3;
+
+        // NO HAY OPCODE DD
+
+        case 0xDE: op_sbc(fetch()); return 2;
+        case 0xDF: op_rst(0x18); return 4;
+
+        case 0xE0: op_ldh_n16_amem(fetch()); return 3;
+        case 0xE1: op_pop_r16(h, l); return 3;
+        case 0xE2: op_ldh_n16_amem(c); return 2;
+
+        // NO HAY OPCODE E3 NI E4
+
+        case 0xE5: op_push_r16(h, l); return 4;
+        case 0xE6: op_and(fetch()); return 2;
+        case 0xE7: op_rst(0x20); return 4;
+        case 0xE8: op_add_sp_e8(); return 4;
+        case 0xE9: op_jp_hl(); return 1;
+        case 0xEA: op_ld_r16mem_r8(fetch_16(), a); return 4;
+
+        // NO HAY OPCODES EB, EC y ED
+
+        case 0xEE: op_xor(fetch()); return 2;
+        case 0xEF: op_rst(0x28); return 4;
+
+        case 0xF0: op_ldh_amem_n16(fetch()); return 3;
+        case 0xF1: op_pop_r16(a, f); return 3;
+        case 0xF2: op_ldh_amem_n16(c); return 2;
+        case 0xF3: op_di(); return 1;
+
+        // NO HAY OPCODE F4
+
+        case 0xF5: op_push_r16(a, f); return 4;
+        case 0xF6: op_or(fetch()); return 2;
+        case 0xF7: op_rst(0x30); return 4;
+        case 0xF8: op_ld_hl_sp_e8(); return 3;
+        case 0xF9: op_ld_sp_hl(); return 2;
+        case 0xFA: op_ld_r8_r16mem(a, fetch_16()); return 4;
+        case 0xFB: op_ei(); return 1;
+
+        // NO HAY OPCODES FC y FD
+
+        case 0xFE: op_cp(fetch()); return 2;
+        case 0xFF: op_rst(0x38); return 4;
+
+        default:
+            std::cerr << "Opcode invalido 0x" << std::hex << +opcode
+                      << " en PC=0x" << (pc - 1) << std::endl;
+            return 1;
     }
+}
+
+uint8_t CPU::decode_and_execute_prefix(uint8_t opcode){
+
+    uint8_t group = opcode >> 6;
+    uint8_t bit_or_op = (opcode >> 3) & 0x07;
+    uint8_t reg_code = opcode & 0x07;
+
+    bool is_hl = (reg_code == 6);
+
+    uint8_t value = get_reg_value(reg_code);
+
+    switch (group) {
+        case 0: // Este es el grupo de rotaciones y shifts
+            switch (bit_or_op) {
+                case 0: op_rlc_r8(value); break;
+                case 1: op_rrc_r8(value); break;
+                case 2: op_rl_r8(value); break;
+                case 3: op_rr_r8(value); break;
+                case 4: op_sla_r8(value); break;
+                case 5: op_sra_r8(value); break;
+                case 6: op_swap_r8(value); break;
+                case 7: op_srl_r8(value); break;
+            }
+
+        set_reg_value(reg_code, value);
+        return is_hl ? 4 : 2;
+
+        case 1: // Este grupo es el de la operación BIT
+            op_bit_b_r8(bit_or_op, value);
+            return is_hl ? 3 : 2;
+
+        case 2: // Este grupo es de RES
+            op_res_r8(bit_or_op, value);
+            set_reg_value(reg_code, value);
+            return is_hl ? 4 : 2;
+
+        default: // Este grupo es de SET, sería el case 3.
+            op_set_r8(bit_or_op, value);
+            set_reg_value(reg_code, value);
+            return is_hl ? 4 : 2;
+    }
+}
+
+uint8_t CPU::step(){
+
+    // 1. ¿Hay interrupciones pendientes? (habilitadas en IE y solicitadas en IF)
+    uint8_t pending = read_byte(0xFFFF) & read_byte(0xFF0F) & 0x1F;
+
+    if (pending) {
+        halted = false;                       // una interrupción pendiente despierta a HALT, aunque IME esté apagado
+
+        if (ime) {
+            ime = false;                      // al atender una interrupción, IME se apaga
+            for (uint8_t i = 0; i < 5; i++) { // prioridad: VBlank, STAT, Timer, Serial, Joypad (bit 0 al 4)
+                if (pending & (1 << i)) {
+                    write_byte(0xFF0F, read_byte(0xFF0F) & ~(1 << i)); // limpia el pedido
+                    op_rst(0x40 + i * 8);     // apila PC y salta al vector
+                    return 5;
+                }
+            }
+        }
+    }
+
+    // 2. Con HALT y sin nada pendiente, la CPU no ejecuta, pero el tiempo pasa
+    if (halted) return 1;
+
+    // 3. Ciclo normal
+    uint8_t cycles = decode_and_execute(fetch());
+
+    // 4. EI activa IME recién después de la instrucción siguiente
+    if (ei_delay > 0) {
+        ei_delay--;
+        if (ei_delay == 0) ime = true;
+    }
+
+    return cycles;
 }
