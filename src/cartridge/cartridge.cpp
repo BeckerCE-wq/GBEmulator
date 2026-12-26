@@ -48,9 +48,11 @@ bool Cartridge::load_rom(const std::string& filepath){
     switch (type) {
         case 0x00:
             mbc = std::make_unique<MBCNone>(std::move(data));
+            std::cout << "Tipo de cartucho de solo ROM\n";
             break;
         case 0x01: case 0x02: case 0x03:
             mbc = std::make_unique<MBC1>(std::move(data), ram_size);
+            std::cout << "Tipo de cartucho MBC1\n";
             break;
         default:
             std::cerr << "Tipo de cartucho no soportado: 0x"
